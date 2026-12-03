@@ -1,21 +1,31 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 
-// Runs on every sign-in; creates the user row the first time.
+// Runs on every sign-in; creates the user row the first time and keeps email/name in step with Clerk.
 export const ensureUser = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError("Sign in first.");
+    const email = identity.email;
+    const name = identity.name || identity.givenName;
     const existing = await ctx.db
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
       .unique();
-    if (existing) return existing._id;
+    if (existing) {
+      // Only overwrite with values the token actually carries, never with blanks.
+      const patch = {
+        ...(email && email !== existing.email ? { email } : {}),
+        ...(name && name !== existing.name ? { name } : {}),
+      };
+      if (Object.keys(patch).length) await ctx.db.patch(existing._id, patch);
+      return existing._id;
+    }
     return await ctx.db.insert("users", {
       clerkId: identity.subject,
-      email: identity.email ?? "",
-      name: identity.name ?? identity.givenName ?? "Neighbor",
+      email: email ?? "",
+      name: name ?? "Neighbor",
       role: "user", // admins are only ever made with makeAdmin below
       trustedLender: false,
     });
