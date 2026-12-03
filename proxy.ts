@@ -1,10 +1,9 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-// UX only: keeps signed-out visitors off /app. Every permission check lives in Convex.
-const isAppRoute = createRouteMatcher(["/app(.*)"]);
-
+// UX only: sends signed-out visitors on /app to sign in. Every permission check lives in Convex,
+// so a path that slips past this still gets no data.
 export default clerkMiddleware(async (auth, req) => {
-  if (isAppRoute(req)) await auth.protect();
+  if (req.nextUrl.pathname.startsWith("/app")) await auth.protect();
 });
 
 export const config = {

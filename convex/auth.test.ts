@@ -21,6 +21,16 @@ describe("users", () => {
     expect(await asDana.query(api.users.me, {})).toMatchObject({ name: "Dana K.", role: "user" });
   });
 
+  test("ensureUser fills in email and name once the token carries them, never blanks them", async () => {
+    const t = convexTest(schema, modules);
+    await t.withIdentity({ subject: "user_dana" }).mutation(api.users.ensureUser, {});
+    await t.withIdentity(dana).mutation(api.users.ensureUser, {});
+    await t.withIdentity({ subject: "user_dana" }).mutation(api.users.ensureUser, {});
+    const users = await t.run((ctx) => ctx.db.query("users").collect());
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ email: "dana@example.com", name: "Dana K." });
+  });
+
   test("makeAdmin promotes by email", async () => {
     const t = convexTest(schema, modules);
     const asDana = t.withIdentity(dana);
