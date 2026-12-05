@@ -17,6 +17,15 @@ export const loanStatus = v.union(
   v.literal("returned"),
 );
 
+export const notice = v.union(
+  v.literal("requested"),
+  v.literal("approved"),
+  v.literal("declined"),
+  v.literal("cancelled"),
+  v.literal("returned"),
+  v.literal("tool_removed"),
+);
+
 export default defineSchema({
   users: defineTable({
     clerkId: v.string(),
@@ -64,6 +73,11 @@ export default defineSchema({
       v.literal("workflow_failure"),
     ),
     dedupeKey: v.string(),
+    // request_notification only: what happened, who hears about it, and the tool's name at the time
+    // (a removed tool is gone by the time the message goes out).
+    notice: v.optional(notice),
+    recipientId: v.optional(v.id("users")),
+    toolName: v.optional(v.string()),
     status: v.union(v.literal("queued"), v.literal("sent"), v.literal("failed")),
     attempts: v.number(),
     lastError: v.optional(v.string()),

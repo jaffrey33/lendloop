@@ -9,10 +9,15 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as automation from "../automation.js";
+import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_dates from "../lib/dates.js";
+import type * as lib_hmac from "../lib/hmac.js";
 import type * as lib_loans from "../lib/loans.js";
+import type * as lib_notify from "../lib/notify.js";
 import type * as loans from "../loans.js";
+import type * as notify from "../notify.js";
 import type * as seed from "../seed.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
@@ -25,10 +30,15 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  automation: typeof automation;
+  http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/dates": typeof lib_dates;
+  "lib/hmac": typeof lib_hmac;
   "lib/loans": typeof lib_loans;
+  "lib/notify": typeof lib_notify;
   loans: typeof loans;
+  notify: typeof notify;
   seed: typeof seed;
   tools: typeof tools;
   users: typeof users;

@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { todayUTC } from "./dates";
+import { enqueueNotice } from "./notify";
 
 type Status = Doc<"loans">["status"];
 
@@ -62,12 +63,17 @@ export async function loanView(ctx: QueryCtx, loan: Doc<"loans">) {
   };
 }
 
-// Shared by owners and admins: no deleting a tool that's lent out; pending requests on it are cancelled.
+// Shared by owners and admins: no deleting a tool that's lent out; pending requests on it are cancelled
+// and those borrowers are told.
 export async function deleteTool(ctx: MutationCtx, tool: Doc<"tools">) {
   const loans = await ctx.db.query("loans").withIndex("by_tool", (q) => q.eq("toolId", tool._id)).collect();
   if (loans.some((l) => l.status === "approved")) {
     throw new ConvexError("It's lent out or reserved. Mark it returned before removing it.");
   }
-  for (const l of loans) if (l.status === "pending") await ctx.db.patch(l._id, { status: "cancelled" });
+  for (const l of loans) {
+    if (l.status !== "pending") continue;
+    await ctx.db.patch(l._id, { status: "cancelled" });
+    await enqueueNotice(ctx, l, "tool_removed", l.borrowerId); // snapshots the tool's name before the delete below
+  }
   await ctx.db.delete(tool._id);
 }
