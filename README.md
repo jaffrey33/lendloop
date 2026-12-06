@@ -131,6 +131,8 @@ Generate each secret with `node -e "console.log(require('crypto').randomBytes(32
 - **Verify the raw bytes.** Workflow A's webhook keeps the raw body and checks the signature before parsing; Convex reads `req.text()` before `JSON.parse`. Re-serialized JSON would not match.
 - **Constant-time comparison:** `crypto.timingSafeEqual` in n8n, `crypto.subtle.verify` in Convex.
 - **Fail closed.** A missing secret means 503 in Convex and 401 in n8n, never "allow".
+- **No pings from user text.** Every Discord post sends `allowed_mentions: { parse: [] }`, so a tool named "@everyone" can't ping the channel.
+- **The n8n editor listens on `127.0.0.1` only**; the tunnel exposes just what it forwards.
 - **No secrets in workflow JSON.** Workflows read `$env`; the repo's exports were grepped for webhook URLs and keys before committing.
 
 ## Data minimization
