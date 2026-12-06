@@ -77,3 +77,26 @@ export async function deleteTool(ctx: MutationCtx, tool: Doc<"tools">) {
   }
   await ctx.db.delete(tool._id);
 }
+
+// What a loan's lender or borrower sees of its automation: who was told what, and whether it got through.
+// Names only; the raw error text is for admins.
+export async function loanEvents(ctx: QueryCtx, loan: Doc<"loans">, viewer: Doc<"users">) {
+  const rows = await ctx.db.query("automationEvents").withIndex("by_loan", (q) => q.eq("loanId", loan._id)).collect();
+  return Promise.all(
+    rows.map(async (e) => {
+      const to = e.recipientId ?? loan.borrowerId; // reminders always go to the borrower
+      const user = await ctx.db.get(to);
+      return {
+        _id: e._id,
+        kind: e.kind,
+        notice: e.notice ?? null,
+        status: e.status,
+        attempts: e.attempts,
+        at: e.sentAt ?? e._creationTime,
+        toYou: to === viewer._id,
+        toName: user?.name.split(" ")[0] ?? "Someone",
+        error: viewer.role === "admin" ? (e.lastError ?? null) : null,
+      };
+    }),
+  );
+}

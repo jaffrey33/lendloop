@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import { adminMutation, adminQuery } from "./lib/auth";
 import { todayUTC } from "./lib/dates";
 import { deleteTool, isOverdue, loanView } from "./lib/loans";
@@ -69,5 +70,48 @@ export const lenders = adminQuery({
         loansCompleted: returned.filter((l) => l.ownerId === u._id).length,
       }))
       .sort((a, b) => b.loansCompleted - a.loansCompleted || b.toolsListed - a.toolsListed);
+  },
+});
+
+// The Automation tab: newest events first, with the loan and recipient by name.
+export const listAutomationEvents = adminQuery({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("automationEvents").order("desc").take(50);
+    return Promise.all(
+      rows.map(async (e) => {
+        const loan = e.loanId ? await ctx.db.get(e.loanId) : null;
+        const to = e.recipientId ?? loan?.borrowerId;
+        const [tool, user] = await Promise.all([loan && !e.toolName ? ctx.db.get(loan.toolId) : null, to ? ctx.db.get(to) : null]);
+        return {
+          _id: e._id,
+          _creationTime: e._creationTime,
+          kind: e.kind,
+          notice: e.notice ?? null,
+          status: e.status,
+          attempts: e.attempts,
+          lastError: e.lastError ?? null,
+          loanId: e.loanId ?? null,
+          toolName: e.toolName ?? tool?.name ?? null,
+          recipientName: user?.name ?? null,
+          // Only request notifications are sent by Convex; a failed reminder is picked up by the next daily run.
+          canRetry: e.kind === "request_notification" && e.status === "failed",
+        };
+      }),
+    );
+  },
+});
+
+// Re-sends the same event id, so a receiver deduping on eventId still sees one message.
+// The try count carries on, so a manual retry gets one attempt before the event is marked failed again.
+export const retryEvent = adminMutation({
+  args: { eventId: v.id("automationEvents") },
+  handler: async (ctx, { eventId }) => {
+    const e = await ctx.db.get(eventId);
+    if (!e || e.kind !== "request_notification" || e.status !== "failed") {
+      throw new ConvexError("Only a failed request notification can be retried.");
+    }
+    await ctx.db.patch(eventId, { status: "queued" });
+    await ctx.scheduler.runAfter(0, internal.notify.send, { eventId });
   },
 });

@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { signedHeaders, SIG_HEADER, TS_HEADER, verify } from "./lib/hmac";
 import schema from "./schema";
 import { modules } from "./test.setup";
@@ -28,7 +28,7 @@ async function setup() {
   const toolId = await olive.mutation(api.tools.create, tool);
   const events = () => t.run((ctx) => ctx.db.query("automationEvents").collect());
   const drain = () => t.finishAllScheduledFunctions(vi.runAllTimers);
-  return { t, olive, ben, toolId, events, drain };
+  return { t, as, olive, ben, toolId, events, drain };
 }
 
 describe("outbox (Workflow A)", () => {
@@ -128,5 +128,65 @@ describe("signed endpoints for n8n", () => {
     expect((await call(t, "/n8n/workflow-failure", report)).status).toBe(200);
     expect((await call(t, "/n8n/workflow-failure", report)).status).toBe(200);
     expect((await events()).map((e) => [e.kind, e.lastError])).toEqual([["workflow_failure", "Request notification › Discord: timeout"]]);
+  });
+});
+
+describe("automation in the app", () => {
+  async function withAdmin() {
+    const s = await setup();
+    const ada = s.as("ada");
+    await ada.mutation(api.users.ensureUser, {});
+    await s.t.mutation(internal.users.makeAdmin, { email: "ada@example.com" });
+    return { ...s, ada };
+  }
+
+  test("a loan shows its events to its two parties only, by name and without errors or emails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("boom", { status: 500 })));
+    const { as, olive, ben, toolId, drain } = await setup();
+    const mal = as("mal");
+    await mal.mutation(api.users.ensureUser, {});
+    const loanId = await ben.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) });
+    await drain();
+
+    const seen = await olive.query(api.loans.get, { loanId });
+    expect(seen?.events).toEqual([
+      expect.objectContaining({ notice: "requested", status: "failed", attempts: 5, toYou: true, toName: "olive", error: null }),
+    ]);
+    expect(JSON.stringify(seen)).not.toContain("@example.com");
+    expect((await ben.query(api.loans.mine, {}))[0].latestEvent).toMatchObject({ toYou: false, toName: "olive" });
+    expect(await mal.query(api.loans.get, { loanId })).toBeNull();
+  });
+
+  test("an admin retries a failed notification on the same event id; others can't", async () => {
+    const fetch = vi.fn(async () => new Response("boom", { status: 500 }));
+    vi.stubGlobal("fetch", fetch);
+    const { ada, olive, ben, toolId, events, drain } = await withAdmin();
+    await ben.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) });
+    await drain();
+
+    const [row] = await ada.query(api.admin.listAutomationEvents, {});
+    expect(row).toMatchObject({ status: "failed", canRetry: true, toolName: "Ladder", recipientName: "olive Smith" });
+    await expect(olive.mutation(api.admin.retryEvent, { eventId: row._id })).rejects.toThrow();
+
+    fetch.mockImplementation(async () => new Response("ok"));
+    await ada.mutation(api.admin.retryEvent, { eventId: row._id });
+    await drain();
+    expect(await events()).toEqual([expect.objectContaining({ _id: row._id, status: "sent", attempts: 6 })]);
+    const lastBody = (fetch.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body as string;
+    expect(JSON.parse(lastBody).eventId).toBe(row._id);
+    await expect(ada.mutation(api.admin.retryEvent, { eventId: row._id })).rejects.toThrow("Only a failed");
+  });
+
+  test("a manual retry that fails again gets one attempt, not five", async () => {
+    const fetch = vi.fn(async () => new Response("boom", { status: 500 }));
+    vi.stubGlobal("fetch", fetch);
+    const { ada, ben, toolId, events, drain } = await withAdmin();
+    await ben.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) });
+    await drain();
+    const [e] = await events();
+    await ada.mutation(api.admin.retryEvent, { eventId: e._id });
+    await drain();
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect((await events())[0]).toMatchObject({ status: "failed", attempts: 6 });
   });
 });

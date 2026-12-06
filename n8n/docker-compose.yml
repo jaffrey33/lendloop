@@ -10,7 +10,7 @@ services:
       GENERIC_TIMEZONE: UTC
       TZ: UTC
       # The public tunnel URL, so webhook URLs n8n shows are the ones Convex must call.
-      WEBHOOK_URL: ${N8N_PUBLIC_URL}
+      N8N_WEBHOOK_URL: ${N8N_PUBLIC_URL}
       # Workflows read the HMAC secrets and the Discord URL from env, so none of them land in exported JSON.
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       # The signature check in Workflow A uses Node's crypto.timingSafeEqual.

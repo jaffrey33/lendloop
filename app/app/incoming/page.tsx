@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import { daysLate, errorMessage, firstName, fmtDate } from "@/lib/format";
+import { Activity } from "@/components/Activity";
 import { LoanStamp } from "@/components/Stamp";
 import { useToast } from "@/components/Toast";
 
@@ -56,6 +57,7 @@ export default function IncomingPage() {
                   {l.overdue && `, now ${daysLate(l.endDate)} days overdue`}
                 </p>
                 {l.note && <blockquote>&ldquo;{l.note}&rdquo;</blockquote>}
+                <Activity event={l.latestEvent} />
               </div>
               <div className="actions">
                 {l.status === "pending" ? (

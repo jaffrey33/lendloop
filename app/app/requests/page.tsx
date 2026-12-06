@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { errorMessage, firstName, fmtDate } from "@/lib/format";
+import { Activity } from "@/components/Activity";
 import { LoanStamp } from "@/components/Stamp";
 import { useToast } from "@/components/Toast";
 
@@ -44,6 +45,7 @@ export default function RequestsPage() {
                 <h3>{l.toolName}</h3>
                 <p className="sub">From {l.ownerName}, {fmtDate(l.startDate)} to {fmtDate(l.endDate)}</p>
                 {l.note && <blockquote>&ldquo;{l.note}&rdquo;</blockquote>}
+                <Activity event={l.latestEvent} />
               </div>
               <div className="actions">
                 <LoanStamp status={l.status} overdue={l.overdue} />
