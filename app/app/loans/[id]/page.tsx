@@ -29,7 +29,7 @@ export default function LoanPage() {
   const markReturned = useMutation(api.loans.markReturned);
   const toast = useToast();
 
-  if (loan === undefined) return <p className="empty">Loading…</p>;
+  if (loan === undefined) return <p className="empty loading" aria-busy="true">Loading…</p>;
   if (loan === null) {
     return <p className="empty">This loan doesn&apos;t exist or isn&apos;t yours to see. <Link href="/app/requests">Back to your requests</Link></p>;
   }

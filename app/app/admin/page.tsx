@@ -41,7 +41,7 @@ function Stats() {
 
 function AllLoans() {
   const loans = useQuery(api.admin.listAllLoans);
-  if (!loans) return <p className="empty">Loading…</p>;
+  if (!loans) return <p className="empty loading" aria-busy="true">Loading…</p>;
   if (!loans.length) return <p className="empty">No loans yet.</p>;
   return (
     <div className="table-wrap">
@@ -87,7 +87,7 @@ function Automation() {
     }
   }
 
-  if (!events) return <p className="empty">Loading…</p>;
+  if (!events) return <p className="empty loading" aria-busy="true">Loading…</p>;
   if (!events.length) return <p className="empty">No automation events yet. They appear as soon as someone asks to borrow a tool.</p>;
   return (
     <div className="table-wrap">
@@ -129,7 +129,7 @@ function Lenders() {
     }
   }
 
-  if (!lenders) return <p className="empty">Loading…</p>;
+  if (!lenders) return <p className="empty loading" aria-busy="true">Loading…</p>;
   return (
     <div className="table-wrap">
       <table>
@@ -169,7 +169,7 @@ function Listings() {
     }
   }
 
-  if (!tools) return <p className="empty">Loading…</p>;
+  if (!tools) return <p className="empty loading" aria-busy="true">Loading…</p>;
   return (
     <div className="panel">
       <ul className="rows">
@@ -194,7 +194,7 @@ export default function AdminPage() {
   const me = useQuery(api.users.me);
   const [tab, setTab] = useState<Tab>("loans");
 
-  if (me === undefined) return <p className="empty">Loading…</p>;
+  if (me === undefined) return <p className="empty loading" aria-busy="true">Loading…</p>;
   // UX only: every admin function checks the role on the server as well.
   if (me?.role !== "admin") return <p className="empty">Admins only.</p>;
 

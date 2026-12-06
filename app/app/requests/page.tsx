@@ -33,7 +33,7 @@ export default function RequestsPage() {
       </div>
       <div className="requests">
         {loans === undefined ? (
-          <p className="empty">Loading…</p>
+          <p className="empty loading" aria-busy="true">Loading…</p>
         ) : loans.length === 0 ? (
           <div className="empty">
             You haven&apos;t asked to borrow anything yet. <Link className="btn small" href="/app/tools">Browse the wall</Link>

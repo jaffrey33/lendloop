@@ -72,7 +72,7 @@
         "url": "={{ $env.DISCORD_WEBHOOK_URL }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: $json.message }) }}",
+        "jsonBody": "={{ JSON.stringify({ content: $json.message, allowed_mentions: { parse: [] } }) }}",
         "options": {}
       },
       "id": "a1000000-0000-4000-8000-000000000004",

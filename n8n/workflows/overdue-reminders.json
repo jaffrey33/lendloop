@@ -71,7 +71,7 @@
         "url": "={{ $env.DISCORD_WEBHOOK_URL }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: 'Hi ' + $json.borrowerFirstName + ', the ' + $json.toolName.toLowerCase() + ' was due back on ' + DateTime.fromISO($json.endDate).toFormat('LLL d') + '. Please return it, or ask the lender for a few more days.' }) }}",
+        "jsonBody": "={{ JSON.stringify({ content: 'Hi ' + $json.borrowerFirstName + ', the ' + $json.toolName.toLowerCase() + ' was due back on ' + DateTime.fromISO($json.endDate).toFormat('LLL d') + '. Please return it, or ask the lender for a few more days.', allowed_mentions: { parse: [] } }) }}",
         "options": {}
       },
       "id": "b1000000-0000-4000-8000-000000000004",

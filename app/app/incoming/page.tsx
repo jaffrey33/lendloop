@@ -11,6 +11,14 @@ import { useToast } from "@/components/Toast";
 
 type Loan = FunctionReturnType<typeof api.loans.incoming>[number];
 
+const VERB: Record<Loan["status"], string> = {
+  pending: "wants",
+  approved: "has",
+  returned: "returned",
+  declined: "asked for",
+  cancelled: "asked for",
+};
+
 export default function IncomingPage() {
   const loans = useQuery(api.loans.incoming);
   const decide = useMutation(api.loans.decide);
@@ -42,7 +50,7 @@ export default function IncomingPage() {
       </div>
       <div className="requests">
         {loans === undefined ? (
-          <p className="empty">Loading…</p>
+          <p className="empty loading" aria-busy="true">Loading…</p>
         ) : loans.length === 0 ? (
           <p className="empty">Nobody has asked to borrow your tools yet.</p>
         ) : (
@@ -50,7 +58,7 @@ export default function IncomingPage() {
             <article key={l._id} className={`req ${l.status === "cancelled" ? "declined" : l.status}`}>
               <div>
                 <h3>
-                  {l.status === "approved" ? `${l.borrowerName} has your ${l.toolName.toLowerCase()}` : `${l.borrowerName} wants your ${l.toolName.toLowerCase()}`}
+                  {l.borrowerName} {VERB[l.status]} your {l.toolName.toLowerCase()}
                 </h3>
                 <p className="sub">
                   {fmtDate(l.startDate)} to {fmtDate(l.endDate)}

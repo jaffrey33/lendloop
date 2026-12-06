@@ -118,7 +118,7 @@ export default function ListingsPage() {
           <h2>On the wall</h2>
           <ul className="rows">
             {tools === undefined ? (
-              <li className="empty">Loading…</li>
+              <li className="empty loading" aria-busy="true">Loading…</li>
             ) : mine.length === 0 ? (
               <li className="empty">Nothing listed yet. Add your first tool on the left.</li>
             ) : (

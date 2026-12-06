@@ -1,10 +1,10 @@
 # Self-hosted n8n for LendLoop. Start with: docker compose up -d   (from this folder, after copying .env.example to .env)
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest # shortcut: pin the version you tested before handing this to anyone else
+    image: docker.n8n.io/n8nio/n8n:3.4.4 # the version these workflows were tested on
     restart: unless-stopped
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678" # editor reachable from this machine only; the tunnel still reaches it
     env_file: .env
     environment:
       GENERIC_TIMEZONE: UTC
@@ -22,6 +22,8 @@ services:
       EXECUTIONS_DATA_MAX_AGE: "168"
     volumes:
       - n8n_data:/home/node/.n8n
+      # So `n8n import:workflow --separate --input=/workflows` can read the repo copies.
+      - ./workflows:/workflows:ro
 
 volumes:
   n8n_data:
