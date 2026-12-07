@@ -6,7 +6,7 @@ A shared tool wall for a neighborhood. Neighbors list the tools they're happy to
 
 | Loan timeline | Admin automation view |
 |---|---|
-| ![A loan's timeline with its automatic notifications](docs/screenshots/timeline.jpg) | ![Admin automation tab with Retry now](docs/screenshots/admin.jpg) |
+| ![A loan's timeline with its automatic notifications](docs/screenshots/timeline.jpg) | ![Admin automation tab: each notification, its status and tries](docs/screenshots/admin.jpg) |
 
 **Stack:** Next.js 16 (App Router) · Clerk · Convex · self-hosted n8n in Docker · Discord as the notification channel.
 
