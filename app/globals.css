@@ -44,7 +44,6 @@ textarea{min-height:5rem;resize:vertical}
 /* ---------- in-app chrome ---------- */
 .appbar{display:flex;align-items:center;gap:1.5rem;padding-bottom:1rem;margin-bottom:1.5rem;border-bottom:2px solid var(--ink);flex-wrap:wrap}
 .wordmark{font-family:var(--display);font-stretch:125%;font-weight:900;font-size:1.4rem;letter-spacing:-.01em;display:flex;align-items:center;gap:.45rem}
-.wordmark svg{width:1.6rem;height:1.6rem}
 .appnav{display:flex;gap:.25rem;flex-wrap:wrap}
 .appnav a{text-decoration:none;background:none;border:0;padding:.4rem .7rem;border-radius:var(--r-sm);cursor:pointer;font-weight:700;color:var(--slate)}
 .appnav a:hover{background:#E6EBEA}
@@ -96,8 +95,10 @@ textarea{min-height:5rem;resize:vertical}
 .tag .meta{font-size:.875rem;color:#5A4A26}
 .tag .owner{font-size:.875rem;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
 .trusted{display:inline-flex;align-items:center;gap:.25rem;font-size:.75rem;font-weight:700;color:var(--green);border:1.5px solid var(--green);border-radius:999px;padding:0 .45rem;background:#F3F9F5}
-.tag-foot .btn{white-space:nowrap}
-.tag-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding-top:.5rem}
+/* Stamp on its own row, then a full-width action, so buttons line up across a row of tags at any width. */
+.tag-foot{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:.65rem;padding-top:.5rem}
+.tag-foot .btn{align-self:stretch;justify-content:center;white-space:nowrap}
+.tag-foot .btn[disabled]{border-style:dashed}
 .stamp{display:inline-block;font-family:var(--display);font-stretch:78%;font-weight:800;font-size:.95rem;line-height:1;padding:.32rem .5rem;border:2.5px solid currentColor;border-radius:var(--r-sm);transform:rotate(-3deg);white-space:nowrap}
 .st-available{color:var(--green)}
 .st-loan{color:var(--red)}
