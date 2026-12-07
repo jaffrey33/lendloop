@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { todayUTC } from "./dates";
+import { enqueueNotice } from "./notify";
 
 type Status = Doc<"loans">["status"];
 
@@ -62,12 +63,40 @@ export async function loanView(ctx: QueryCtx, loan: Doc<"loans">) {
   };
 }
 
-// Shared by owners and admins: no deleting a tool that's lent out; pending requests on it are cancelled.
+// Shared by owners and admins: no deleting a tool that's lent out; pending requests on it are cancelled
+// and those borrowers are told.
 export async function deleteTool(ctx: MutationCtx, tool: Doc<"tools">) {
   const loans = await ctx.db.query("loans").withIndex("by_tool", (q) => q.eq("toolId", tool._id)).collect();
   if (loans.some((l) => l.status === "approved")) {
     throw new ConvexError("It's lent out or reserved. Mark it returned before removing it.");
   }
-  for (const l of loans) if (l.status === "pending") await ctx.db.patch(l._id, { status: "cancelled" });
+  for (const l of loans) {
+    if (l.status !== "pending") continue;
+    await ctx.db.patch(l._id, { status: "cancelled" });
+    await enqueueNotice(ctx, l, "tool_removed", l.borrowerId); // snapshots the tool's name before the delete below
+  }
   await ctx.db.delete(tool._id);
+}
+
+// What a loan's lender or borrower sees of its automation: who was told what, and whether it got through.
+// Names only; the raw error text is for admins.
+export async function loanEvents(ctx: QueryCtx, loan: Doc<"loans">, viewer: Doc<"users">) {
+  const rows = await ctx.db.query("automationEvents").withIndex("by_loan", (q) => q.eq("loanId", loan._id)).collect();
+  return Promise.all(
+    rows.map(async (e) => {
+      const to = e.recipientId ?? loan.borrowerId; // reminders always go to the borrower
+      const user = await ctx.db.get(to);
+      return {
+        _id: e._id,
+        kind: e.kind,
+        notice: e.notice ?? null,
+        status: e.status,
+        attempts: e.attempts,
+        at: e.sentAt ?? e._creationTime,
+        toYou: to === viewer._id,
+        toName: user?.name.split(" ")[0] ?? "Someone",
+        error: viewer.role === "admin" ? (e.lastError ?? null) : null,
+      };
+    }),
+  );
 }

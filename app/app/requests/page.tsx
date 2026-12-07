@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { errorMessage, firstName, fmtDate } from "@/lib/format";
+import { Activity } from "@/components/Activity";
 import { LoanStamp } from "@/components/Stamp";
 import { useToast } from "@/components/Toast";
 
@@ -32,7 +33,7 @@ export default function RequestsPage() {
       </div>
       <div className="requests">
         {loans === undefined ? (
-          <p className="empty">Loading…</p>
+          <p className="empty loading" aria-busy="true">Loading…</p>
         ) : loans.length === 0 ? (
           <div className="empty">
             You haven&apos;t asked to borrow anything yet. <Link className="btn small" href="/app/tools">Browse the wall</Link>
@@ -44,6 +45,7 @@ export default function RequestsPage() {
                 <h3>{l.toolName}</h3>
                 <p className="sub">From {l.ownerName}, {fmtDate(l.startDate)} to {fmtDate(l.endDate)}</p>
                 {l.note && <blockquote>&ldquo;{l.note}&rdquo;</blockquote>}
+                <Activity event={l.latestEvent} />
               </div>
               <div className="actions">
                 <LoanStamp status={l.status} overdue={l.overdue} />

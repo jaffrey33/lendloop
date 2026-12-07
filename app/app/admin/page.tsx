@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { categoryIcon, categoryLabel } from "@/lib/categories";
-import { errorMessage, fmtDate } from "@/lib/format";
+import { errorMessage, fmtDate, fmtTime } from "@/lib/format";
 import { ToolIcon } from "@/components/ToolIcon";
 import { LoanStamp } from "@/components/Stamp";
 import { useToast } from "@/components/Toast";
@@ -41,7 +41,7 @@ function Stats() {
 
 function AllLoans() {
   const loans = useQuery(api.admin.listAllLoans);
-  if (!loans) return <p className="empty">Loading…</p>;
+  if (!loans) return <p className="empty loading" aria-busy="true">Loading…</p>;
   if (!loans.length) return <p className="empty">No loans yet.</p>;
   return (
     <div className="table-wrap">
@@ -63,6 +63,58 @@ function AllLoans() {
   );
 }
 
+const NOTICE_LABEL = {
+  requested: "Request notice",
+  approved: "Approval notice",
+  declined: "Decline notice",
+  cancelled: "Cancellation notice",
+  returned: "Return notice",
+  tool_removed: "Removed-tool notice",
+} as const;
+const STATUS_STAMP = { sent: ["st-available", "Sent"], queued: ["st-pending", "Queued"], failed: ["st-overdue", "Failed"] } as const;
+
+function Automation() {
+  const events = useQuery(api.admin.listAutomationEvents);
+  const retry = useMutation(api.admin.retryEvent);
+  const toast = useToast();
+
+  async function onRetry(eventId: Id<"automationEvents">) {
+    try {
+      await retry({ eventId });
+      toast({ title: "Retrying", body: "The same event is being sent again. Its status updates here." });
+    } catch (err) {
+      toast({ title: "Couldn't retry", body: errorMessage(err), warn: true });
+    }
+  }
+
+  if (!events) return <p className="empty loading" aria-busy="true">Loading…</p>;
+  if (!events.length) return <p className="empty">No automation events yet. They appear as soon as someone asks to borrow a tool.</p>;
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr><th>Event</th><th>Loan</th><th>Status</th><th>Tries</th><th>Last error</th><th></th></tr></thead>
+        <tbody>
+          {events.map((e) => {
+            const [cls, label] = STATUS_STAMP[e.status];
+            const what = e.kind === "overdue_reminder" ? "Overdue reminder" : e.kind === "workflow_failure" ? "n8n run failed" : e.notice ? NOTICE_LABEL[e.notice] : "Notice";
+            const loan = [e.toolName, e.recipientName && `to ${e.recipientName}`].filter(Boolean).join(", ");
+            return (
+              <tr key={e._id}>
+                <td>{what}<br /><span className="sub">{fmtTime(e._creationTime)}</span></td>
+                <td>{e.loanId ? <Link href={`/app/loans/${e.loanId}`}>{loan}</Link> : "–"}</td>
+                <td><span className={`stamp ${cls}`}>{label}</span></td>
+                <td>{e.attempts}</td>
+                <td>{e.lastError ?? ""}</td>
+                <td>{e.canRetry && <button className="btn small ghost" onClick={() => onRetry(e._id)}>Retry now</button>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Lenders() {
   const lenders = useQuery(api.admin.lenders);
   const setTrusted = useMutation(api.admin.setTrustedLender);
@@ -77,7 +129,7 @@ function Lenders() {
     }
   }
 
-  if (!lenders) return <p className="empty">Loading…</p>;
+  if (!lenders) return <p className="empty loading" aria-busy="true">Loading…</p>;
   return (
     <div className="table-wrap">
       <table>
@@ -117,7 +169,7 @@ function Listings() {
     }
   }
 
-  if (!tools) return <p className="empty">Loading…</p>;
+  if (!tools) return <p className="empty loading" aria-busy="true">Loading…</p>;
   return (
     <div className="panel">
       <ul className="rows">
@@ -142,7 +194,7 @@ export default function AdminPage() {
   const me = useQuery(api.users.me);
   const [tab, setTab] = useState<Tab>("loans");
 
-  if (me === undefined) return <p className="empty">Loading…</p>;
+  if (me === undefined) return <p className="empty loading" aria-busy="true">Loading…</p>;
   // UX only: every admin function checks the role on the server as well.
   if (me?.role !== "admin") return <p className="empty">Admins only.</p>;
 
@@ -164,7 +216,7 @@ export default function AdminPage() {
       </div>
       <div className="tabpanel" id={`tab-${tab}`} role="tabpanel" aria-labelledby={`tb-${tab}`}>
         {tab === "loans" && <AllLoans />}
-        {tab === "automation" && <p className="empty">Automation events appear here once the n8n workflows are wired up in phase 3.</p>}
+        {tab === "automation" && <Automation />}
         {tab === "lenders" && <Lenders />}
         {tab === "listings" && <Listings />}
       </div>

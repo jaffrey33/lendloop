@@ -1,0 +1,29 @@
+# Self-hosted n8n for LendLoop. Start with: docker compose up -d   (from this folder, after copying .env.example to .env)
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.4.4 # the version these workflows were tested on
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678" # editor reachable from this machine only; the tunnel still reaches it
+    env_file: .env
+    environment:
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+      # The public tunnel URL, so webhook URLs n8n shows are the ones Convex must call.
+      N8N_WEBHOOK_URL: ${N8N_PUBLIC_URL}
+      # Workflows read the HMAC secrets and the Discord URL from env, so none of them land in exported JSON.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # The signature check in Workflow A uses Node's crypto.timingSafeEqual.
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      # Keep payloads (which hold an email address) only for failed runs.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # So `n8n import:workflow --separate --input=/workflows` can read the repo copies.
+      - ./workflows:/workflows:ro
+
+volumes:
+  n8n_data:

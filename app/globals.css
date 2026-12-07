@@ -106,6 +106,8 @@ textarea{min-height:5rem;resize:vertical}
 .st-declined{color:var(--muted)}
 .st-returned{color:var(--slate)}
 .empty{padding:2rem;text-align:center;color:var(--muted);background:var(--paper);border-radius:var(--r-md)}
+.empty.loading{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
 
 /* ---------- tables / rows ---------- */
 .split{display:grid;grid-template-columns:minmax(17rem,22rem) minmax(0,1fr);gap:2rem;align-items:start}
@@ -208,6 +210,7 @@ dialog .sub{color:var(--muted);margin-bottom:1.25rem}
   .req{grid-template-columns:1fr}
   .req .actions{justify-content:flex-start}
   .who .name{display:none}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}

@@ -1,8 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
 import { userMutation, userQuery } from "./lib/auth";
 import { todayUTC } from "./lib/dates";
-import { assertNoApprovedOverlap, assertTransition, isDate, loanView } from "./lib/loans";
+import { assertNoApprovedOverlap, assertTransition, isDate, loanEvents, loanView } from "./lib/loans";
+import { enqueueNotice } from "./lib/notify";
 
 export const request = userMutation({
   args: { toolId: v.id("tools"), startDate: v.string(), endDate: v.string(), note: v.optional(v.string()) },
@@ -22,10 +24,12 @@ export const request = userMutation({
     }
     await assertNoApprovedOverlap(ctx, toolId, { startDate, endDate });
 
-    return await ctx.db.insert("loans", {
+    const loanId = await ctx.db.insert("loans", {
       toolId, ownerId: tool.ownerId, borrowerId: ctx.user._id, startDate, endDate,
       note: trimmed || undefined, status: "pending",
     });
+    await enqueueNotice(ctx, (await ctx.db.get(loanId))!, "requested", tool.ownerId);
+    return loanId;
   },
 });
 
@@ -36,6 +40,7 @@ export const cancel = userMutation({
     if (!loan || loan.borrowerId !== ctx.user._id) throw new ConvexError("Only the borrower can cancel this request.");
     assertTransition(loan.status, "cancelled");
     await ctx.db.patch(loanId, { status: "cancelled", decidedAt: Date.now() });
+    await enqueueNotice(ctx, loan, "cancelled", loan.ownerId);
   },
 });
 
@@ -48,6 +53,7 @@ export const decide = userMutation({
     assertTransition(loan.status, status);
     if (status === "approved") await assertNoApprovedOverlap(ctx, loan.toolId, loan);
     await ctx.db.patch(loanId, { status, decidedAt: Date.now() });
+    await enqueueNotice(ctx, loan, status, loan.borrowerId);
   },
 });
 
@@ -58,16 +64,23 @@ export const markReturned = userMutation({
     if (!loan || loan.ownerId !== ctx.user._id) throw new ConvexError("Only the tool's owner can mark it returned.");
     assertTransition(loan.status, "returned");
     await ctx.db.patch(loanId, { status: "returned", returnedAt: Date.now() });
+    await enqueueNotice(ctx, loan, "returned", loan.borrowerId);
   },
 });
 
 const newestFirst = (a: Doc<"loans">, b: Doc<"loans">) => b._creationTime - a._creationTime;
 
+// Cards show one line of activity: the loan's most recent automation event.
+const withLatestEvent = (ctx: QueryCtx & { user: Doc<"users"> }) => async (l: Doc<"loans">) => ({
+  ...(await loanView(ctx, l)),
+  latestEvent: (await loanEvents(ctx, l, ctx.user)).at(-1) ?? null,
+});
+
 export const mine = userQuery({
   args: {},
   handler: async (ctx) => {
     const loans = await ctx.db.query("loans").withIndex("by_borrower", (q) => q.eq("borrowerId", ctx.user._id)).collect();
-    return Promise.all(loans.sort(newestFirst).map((l) => loanView(ctx, l)));
+    return Promise.all(loans.sort(newestFirst).map(withLatestEvent(ctx)));
   },
 });
 
@@ -75,7 +88,7 @@ export const incoming = userQuery({
   args: {},
   handler: async (ctx) => {
     const loans = await ctx.db.query("loans").withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id)).collect();
-    return Promise.all(loans.sort(newestFirst).map((l) => loanView(ctx, l)));
+    return Promise.all(loans.sort(newestFirst).map(withLatestEvent(ctx)));
   },
 });
 
@@ -88,6 +101,10 @@ export const get = userQuery({
     const loan = id && (await ctx.db.get(id));
     const allowed = loan && (loan.ownerId === ctx.user._id || loan.borrowerId === ctx.user._id || ctx.user.role === "admin");
     if (!allowed) return null;
-    return { ...(await loanView(ctx, loan)), viewerIsOwner: loan.ownerId === ctx.user._id };
+    return {
+      ...(await loanView(ctx, loan)),
+      viewerIsOwner: loan.ownerId === ctx.user._id,
+      events: await loanEvents(ctx, loan, ctx.user),
+    };
   },
 });

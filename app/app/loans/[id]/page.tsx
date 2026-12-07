@@ -6,11 +6,22 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { categoryIcon } from "@/lib/categories";
 import { daysLate, errorMessage, firstName, fmtDate, fmtTime } from "@/lib/format";
+import { eventText } from "@/lib/activity";
 import { ToolIcon } from "@/components/ToolIcon";
 import { LoanStamp } from "@/components/Stamp";
 import { useToast } from "@/components/Toast";
 
-type Entry = { text: string; when: string; cls?: "alert" | "next"; byYou?: boolean };
+type Entry = { text: string; when: string; at: number; cls?: "auto" | "alert" | "next"; byYou?: boolean; auto?: boolean };
+
+// Workflow B runs daily at 9:00 UTC and skips a loan already reminded that day.
+function nextReminder(sentAt: number[]) {
+  const d = new Date();
+  const today = d.toISOString().slice(0, 10);
+  d.setUTCHours(9, 0, 0, 0);
+  const sentToday = sentAt.some((at) => new Date(at).toISOString().slice(0, 10) === today);
+  if (sentToday || d.getTime() <= Date.now()) d.setUTCDate(d.getUTCDate() + 1);
+  return d.getTime();
+}
 
 export default function LoanPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,25 +29,32 @@ export default function LoanPage() {
   const markReturned = useMutation(api.loans.markReturned);
   const toast = useToast();
 
-  if (loan === undefined) return <p className="empty">Loading…</p>;
+  if (loan === undefined) return <p className="empty loading" aria-busy="true">Loading…</p>;
   if (loan === null) {
     return <p className="empty">This loan doesn&apos;t exist or isn&apos;t yours to see. <Link href="/app/requests">Back to your requests</Link></p>;
   }
 
   const borrower = firstName(loan.borrowerName);
   const you = loan.viewerIsOwner;
-  // Phase 4 adds the automatic entries (emails, reminders, retries) from automationEvents.
   const entries: Entry[] = [
-    { text: `${borrower} asked to borrow it for ${fmtDate(loan.startDate)} to ${fmtDate(loan.endDate)}`, when: fmtTime(loan._creationTime), byYou: !you },
+    { text: `${borrower} asked to borrow it for ${fmtDate(loan.startDate)} to ${fmtDate(loan.endDate)}`, when: fmtTime(loan._creationTime), at: loan._creationTime, byYou: !you },
   ];
+  for (const e of loan.events) {
+    const { text, bad } = eventText(e);
+    const when = e.error ? `${fmtTime(e.at)}. ${e.error}` : fmtTime(e.at);
+    entries.push({ text, when, at: e.at, cls: bad ? "alert" : "auto", auto: true });
+  }
   if (loan.decidedAt) {
     const verb = { approved: "approved", returned: "approved", declined: "declined", cancelled: "cancelled", pending: "" }[loan.status];
     const actor = loan.status === "cancelled" ? borrower : firstName(loan.ownerName);
-    entries.push({ text: `${actor} ${verb} the request`, when: fmtTime(loan.decidedAt), byYou: loan.status === "cancelled" ? !you : you });
+    entries.push({ text: `${actor} ${verb} the request`, when: fmtTime(loan.decidedAt), at: loan.decidedAt, byYou: loan.status === "cancelled" ? !you : you });
   }
-  if (loan.overdue) entries.push({ text: "Due date passed", when: fmtDate(loan.endDate), cls: "alert" });
-  if (loan.returnedAt) entries.push({ text: "Marked returned", when: fmtTime(loan.returnedAt), byYou: you });
-  else if (loan.status === "approved" && !loan.overdue) entries.push({ text: "Due back", when: fmtDate(loan.endDate), cls: "next" });
+  // The day after the end date starts at midnight UTC, before that day's 9:00 reminder.
+  if (loan.overdue) entries.push({ text: "Due date passed", when: fmtDate(loan.endDate), at: Date.parse(loan.endDate) + 864e5, cls: "alert" });
+  if (loan.returnedAt) entries.push({ text: "Marked returned", when: fmtTime(loan.returnedAt), at: loan.returnedAt, byYou: you });
+  entries.sort((a, b) => a.at - b.at);
+  if (loan.overdue) entries.push({ text: "Next reminder", when: `${fmtTime(nextReminder(loan.events.filter((e) => e.kind === "overdue_reminder" && e.status === "sent").map((e) => e.at)))}, unless it's marked returned`, at: Infinity, cls: "next" });
+  else if (loan.status === "approved") entries.push({ text: "Due back", when: fmtDate(loan.endDate), at: Infinity, cls: "next" });
 
   async function onReturned() {
     try {
@@ -78,6 +96,7 @@ export default function LoanPage() {
             <strong>
               {e.text}
               {e.byYou && <span className="by you">You</span>}
+              {e.auto && <span className="by">Automatic</span>}
             </strong>
             <span className="when">{e.when}</span>
           </li>

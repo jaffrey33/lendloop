@@ -47,6 +47,6 @@ describe("tools.listPublic", () => {
     const tools = await t.query(api.tools.listPublic, {});
     expect(tools).toHaveLength(8);
     for (const tool of tools) expect(Object.keys(tool).sort()).toEqual(["_id", "category", "name", "onLoan"]);
-    expect(tools.filter((x) => x.onLoan).map((x) => x.name)).toEqual(["Cordless drill"]);
+    expect(tools.filter((x) => x.onLoan).map((x) => x.name)).toEqual(["Garden spade", "Cordless drill"]);
   });
 });
